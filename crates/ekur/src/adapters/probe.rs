@@ -2,8 +2,9 @@
 /* Copyright © 2026 The Halo Archive */
 //! A research dump for shaders Ekur does not handle yet: for each given shader, every material that uses it with its raw
 //! parameters, post-process textures and constants, and the shader tag (and the tags it depends on) as raw bytes.
-use crate::utils::get_tags;
+use crate::{adapters::texture::extract_texture, utils::get_tags};
 use ekur_definitions::material::MaterialTag;
+use ekur_materials::TextureType;
 
 use anyhow::Result;
 use infinite_rs::ModuleFile;
@@ -180,11 +181,18 @@ pub(crate) fn probe_shaders(
     let wanted: HashSet<i32> = shaders.iter().copied().collect();
     let materials = get_tags::<MaterialTag>(MATERIAL_GROUP, modules)?;
     let mut found = 0;
+    // Ekur only extracts the bitmaps of shaders it handles: these materials' own go into <save-path>/probe/bitmaps
+    let mut bitmaps = HashMap::new();
     for (id, tag) in &materials {
         if !wanted.contains(&tag.material_shader.global_id) {
             continue;
         }
         found += 1;
+        for pp in &tag.post_process_definition.elements {
+            for t in &pp.textures.elements {
+                bitmaps.insert(t.bitmap_reference.global_id, TextureType::Color);
+            }
+        }
         let probed = probe_material(*id, tag, strings);
         serde_json::to_writer_pretty(
             BufWriter::new(File::create(out.join("materials").join(format!("{id}.json")))?),
@@ -192,6 +200,10 @@ pub(crate) fn probe_shaders(
         )?;
     }
     println!("probe: {found} materials use the shaders {shaders:?}");
+    bitmaps.retain(|id, _| *id != -1 && *id != 0);
+    let bitmap_count = bitmaps.len();
+    extract_texture(modules, bitmaps, &HashMap::new(), &HashMap::new(), &out.to_string_lossy())?;
+    println!("probe: {bitmap_count} bitmaps written to {}", out.join("bitmaps").display());
 
     // The shader tags, then what they depend on, `depth` levels down
     let mut seen = HashSet::new();
