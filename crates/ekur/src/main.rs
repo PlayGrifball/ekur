@@ -62,6 +62,9 @@ struct EkurArgs {
     /// Research only: instead of extracting, write every material using this shader (by tag id; repeatable) with its
     /// raw parameters, and the shader tag and its dependencies as raw bytes, into <save-path>/probe.
     probe_shaders: Vec<i32>,
+    #[clap(long, default_value = "false")]
+    /// Only the materials and the bitmaps they use: the quick re-dump after a material handler changes.
+    materials_only: bool,
     #[clap(long, default_value = "2")]
     /// How many levels of a probed shader's dependencies to write.
     probe_depth: u32,
@@ -82,6 +85,20 @@ fn main() -> Result<()> {
             &strings,
             save_path,
         );
+    }
+
+    if args.materials_only {
+        let textures = extract_materials(&mut modules, save_path, args.is_campaign)?;
+        if !args.skip_bitmaps {
+            extract_texture(
+                &mut modules,
+                textures,
+                &std::collections::HashMap::new(),
+                &std::collections::HashMap::new(),
+                save_path,
+            )?;
+        }
+        return Ok(());
     }
 
     // Used in: customization, forge, models, animations
