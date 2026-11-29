@@ -10,10 +10,33 @@ use ekur_definitions::material::MaterialPostProcessing;
 
 use anyhow::Result;
 
+/// The shader's two compiled layouts: the blade (1273268522) scales its glow by the time of day's exposure; the hilt
+/// core (-33047455) has no day and night exposure, so its `paletteHue` sits 16 bytes earlier and its exposure is 1.
+#[derive(Clone, Copy)]
+pub(crate) enum EnergySwordLayout {
+    Blade,
+    Hilt,
+}
+
 pub(crate) fn handle_energy_sword(
     post: &MaterialPostProcessing,
     material: &mut Material,
+    layout: EnergySwordLayout,
 ) -> Result<()> {
+    let hue = match layout {
+        EnergySwordLayout::Blade => 480,
+        EnergySwordLayout::Hilt => 464,
+    };
+    let (noon_exposure, midnight_exposure, noon_exposure_mult, midnight_exposure_mult) =
+        match layout {
+            EnergySwordLayout::Blade => (
+                f32_from_const(material, 456)?,
+                f32_from_const(material, 460)?,
+                f32_from_const(material, 464)?,
+                f32_from_const(material, 468)?,
+            ),
+            EnergySwordLayout::Hilt => (0.0, 0.0, 1.0, 1.0),
+        };
     material.shader_type = ShaderType::EnergySword;
     get_post_texture(post, material, 112, TextureType::UvDistort)?;
     get_post_texture(post, material, 148, TextureType::EnergyLayer1)?;
@@ -99,15 +122,15 @@ pub(crate) fn handle_energy_sword(
         ],
         palette_v_coord: f32_from_const(material, 452)?,
         palette_hue: (
-            f32_from_const(material, 480)?,
-            f32_from_const(material, 484)?,
-            f32_from_const(material, 488)?,
+            f32_from_const(material, hue)?,
+            f32_from_const(material, hue + 4)?,
+            f32_from_const(material, hue + 8)?,
         ),
         alpha_multiplier: f32_from_const(material, 448)?,
-        noon_exposure: f32_from_const(material, 456)?,
-        midnight_exposure: f32_from_const(material, 460)?,
-        noon_exposure_mult: f32_from_const(material, 464)?,
-        midnight_exposure_mult: f32_from_const(material, 468)?,
+        noon_exposure,
+        midnight_exposure,
+        noon_exposure_mult,
+        midnight_exposure_mult,
     };
     material.energy_sword = Some(sword);
     Ok(())
@@ -207,9 +230,25 @@ mod tests {
         [0.0, 0.0, 0.0, 0.0],
         [0.0, 2.0, 0.25, 0.0],
     ];
-    const HILT_TEXTURES: [(u16, i32); 11] = [(32, 10098), (68, 10070), (112, 561571200), (148, -1907924496), (180, 701814850), (212, 1423034032), (248, -1532846273), (296, 1766289287), (364, -347244753), (416, -151766846), (476, -1148422233)];
+    const HILT_TEXTURES: [(u16, i32); 11] = [
+        (32, 10098),
+        (68, 10070),
+        (112, 561571200),
+        (148, -1907924496),
+        (180, 701814850),
+        (212, 1423034032),
+        (248, -1532846273),
+        (296, 1766289287),
+        (364, -347244753),
+        (416, -151766846),
+        (476, -1148422233),
+    ];
 
-    fn material(constants: &[[f32; 4]], textures: &[(u16, i32)], layout: EnergySwordLayout) -> Material {
+    fn material(
+        constants: &[[f32; 4]],
+        textures: &[(u16, i32)],
+        layout: EnergySwordLayout,
+    ) -> Material {
         let mut post = MaterialPostProcessing::default();
         for &[x, y, z, w] in constants {
             post.material_constants.elements.push(MaterialConstant {
@@ -237,7 +276,10 @@ mod tests {
         assert_eq!(sword.palette_v_coord, 1.0);
         assert_eq!(sword.palette_hue, (1.0, 1.0, 1.0));
         assert_eq!(sword.sword_idle_override, 1.0);
-        assert_eq!((sword.noon_exposure_mult, sword.midnight_exposure_mult), (1.0, 1.0));
+        assert_eq!(
+            (sword.noon_exposure_mult, sword.midnight_exposure_mult),
+            (1.0, 1.0)
+        );
     }
 
     fn blade() -> Material {
