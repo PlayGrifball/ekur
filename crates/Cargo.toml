@@ -13,3 +13,11 @@ edition = "2024"
 [profile.release]
 lto = "fat"
 incremental = true
+
+# infinite-rs 0.13.2, vendored with one fix (see ../vendor/infinite-rs/src/tag/types/common_types.rs,
+# FieldData::load_data): on Linux, a full dump can decompress a corrupt inline `FieldData.size`
+# for one field of a large tag while the independently-stored `TagDataBlock.entry_size` for the
+# same blob stays correct, which otherwise aborts the whole dump with an UnexpectedEof. The patch
+# prefers the datablock's size. Not yet upstreamed to https://github.com/TheHaloArchive/infinite-rs.
+[patch.crates-io]
+infinite-rs = { path = "../vendor/infinite-rs" }
