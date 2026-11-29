@@ -37,8 +37,9 @@ Socket = NodeSocket | float | int
 
 # Sword_Fade_Control of a lit sword
 LIT = 0.0
-# The game scales the blade's HDR glow by its camera exposure, which no material holds: this reads like the lit sword
-EXPOSURE = 0.1
+# The game scales the blade's HDR glow by its camera exposure, which no material holds: chosen by eye against in-game
+# screenshots, under the Khronos PBR Neutral view transform
+EXPOSURE = 0.05
 
 
 class EnergySwordShader:
