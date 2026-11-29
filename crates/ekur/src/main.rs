@@ -75,7 +75,13 @@ fn main() -> Result<()> {
     let model_ids = get_strings(&args.modelid_path)?;
     let mut modules = load_modules(&args.module_path)?;
     if !args.probe_shaders.is_empty() {
-        return probe_shaders(&mut modules, &args.probe_shaders, args.probe_depth, &strings, save_path);
+        return probe_shaders(
+            &mut modules,
+            &args.probe_shaders,
+            args.probe_depth,
+            &strings,
+            save_path,
+        );
     }
 
     // Used in: customization, forge, models, animations

@@ -127,7 +127,12 @@ fn dump_tag(tag_id: i32, modules: &mut [ModuleFile], out: &Path) -> Result<Vec<i
         let dependencies: Vec<(String, i32)> = entry
             .tag_info
             .as_ref()
-            .map(|info| info.dependencies.iter().map(|d| (d.tag_group.clone(), d.tag_id)).collect())
+            .map(|info| {
+                info.dependencies
+                    .iter()
+                    .map(|d| (d.tag_group.clone(), d.tag_id))
+                    .collect()
+            })
             .unwrap_or_default();
         let group = entry.tag_group.trim().replace(['/', '\\', ' '], "_");
         let manifest = ProbedTag {
@@ -151,12 +156,18 @@ fn dump_tag(tag_id: i32, modules: &mut [ModuleFile], out: &Path) -> Result<Vec<i
         for child in children {
             if let Some(resource) = module.read_tag(child as u32)? {
                 let bytes = resource.get_raw_data(true)?;
-                write(out.join(format!("{group}_{tag_id}_resource_{child}.bin")), &bytes)?;
+                write(
+                    out.join(format!("{group}_{tag_id}_resource_{child}.bin")),
+                    &bytes,
+                )?;
                 resources.push(child);
             }
             module.files[child].data_stream = None;
         }
-        let manifest = ProbedTag { resources, ..manifest };
+        let manifest = ProbedTag {
+            resources,
+            ..manifest
+        };
         serde_json::to_writer_pretty(
             BufWriter::new(File::create(out.join(format!("{group}_{tag_id}.json")))?),
             &manifest,
@@ -195,15 +206,26 @@ pub(crate) fn probe_shaders(
         }
         let probed = probe_material(*id, tag, strings);
         serde_json::to_writer_pretty(
-            BufWriter::new(File::create(out.join("materials").join(format!("{id}.json")))?),
+            BufWriter::new(File::create(
+                out.join("materials").join(format!("{id}.json")),
+            )?),
             &probed,
         )?;
     }
     println!("probe: {found} materials use the shaders {shaders:?}");
     bitmaps.retain(|id, _| *id != -1 && *id != 0);
     let bitmap_count = bitmaps.len();
-    extract_texture(modules, bitmaps, &HashMap::new(), &HashMap::new(), &out.to_string_lossy())?;
-    println!("probe: {bitmap_count} bitmaps written to {}", out.join("bitmaps").display());
+    extract_texture(
+        modules,
+        bitmaps,
+        &HashMap::new(),
+        &HashMap::new(),
+        &out.to_string_lossy(),
+    )?;
+    println!(
+        "probe: {bitmap_count} bitmaps written to {}",
+        out.join("bitmaps").display()
+    );
 
     // The shader tags, then what they depend on, `depth` levels down
     let mut seen = HashSet::new();
