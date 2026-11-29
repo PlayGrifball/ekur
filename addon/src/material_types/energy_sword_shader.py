@@ -37,9 +37,12 @@ Socket = NodeSocket | float | int
 
 # Sword_Fade_Control of a lit sword
 LIT = 0.0
-# The game scales the blade's HDR glow by its camera exposure, which no material holds: chosen by eye against in-game
+# The game scales the blade's HDR glow by its camera exposure, which no material holds: chosen against in-game
 # screenshots, under the Khronos PBR Neutral view transform
-EXPOSURE = 0.05
+EXPOSURE = 0.1
+# The game scales the blade's alpha by a day and night factor, from noonExposureMult (1) in bright scenes to
+# midnightExposureMult (0.4) in dark ones, set live from the scene's exposure: chosen against in-game screenshots
+DAY_NIGHT = 0.6
 
 
 class EnergySwordShader:
@@ -200,11 +203,11 @@ class EnergySwordShader:
 
         # Alpha
         alpha = self._math("MULTIPLY", self._math("MULTIPLY", self._math("MULTIPLY", self._math("ADD", r4, reveal), gy), self._math("ADD", self._math("ADD", body, edge), reveal_edge)), 1.0, c=0.0, clamp=True)
-        alpha = self._math("MULTIPLY", alpha, s["noon_exposure_mult"] * s["alpha_multiplier"], c=0.0, clamp=True)
+        alpha = self._math("MULTIPLY", alpha, DAY_NIGHT * s["alpha_multiplier"], c=0.0, clamp=True)
 
         emission = cast(ShaderNodeEmission, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeEmission)))
         _ = self.tree.links.new(rgb.outputs[0], emission.inputs[0])
-        emission.inputs[1].default_value = s["emissive_strength"] * s["noon_exposure_mult"] * EXPOSURE  # pyright: ignore[reportAttributeAccessIssue]
+        emission.inputs[1].default_value = s["emissive_strength"] * EXPOSURE  # pyright: ignore[reportAttributeAccessIssue]
         transparent = cast(ShaderNodeBsdfTransparent, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeBsdfTransparent)))
         mix = cast(ShaderNodeMixShader, self._place(create_node(self.tree.nodes, 0, 0, ShaderNodeMixShader)))
         self._link(alpha, mix.inputs[0])
