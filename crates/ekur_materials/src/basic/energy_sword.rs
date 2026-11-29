@@ -115,7 +115,7 @@ pub(crate) fn handle_energy_sword(
 
 #[cfg(test)]
 mod tests {
-    use super::handle_energy_sword;
+    use super::{EnergySwordLayout, handle_energy_sword};
     use crate::{Material, ShaderType, TextureType, utils::collect_constants};
     use ekur_definitions::material::{
         MaterialConstant, MaterialPostProcessTexture, MaterialPostProcessing,
@@ -172,6 +172,74 @@ mod tests {
         (492, -1148422233),
     ];
 
+    // The energy sword hilt core (-689489181, shader -33047455): its constant registers and (parameter index, bitmap) pairs
+    const HILT_CONSTANTS: [[f32; 4]; 32] = [
+        [0.5, 200.0, 2.0, 20.0],
+        [0.05, 0.0, 0.2, 800.0],
+        [0.0, 0.0, 1e-45, 0.0],
+        [1.0, 1.0, 0.0, 0.0],
+        [1e-45, 0.0, 0.0, 1.2],
+        [-0.7, 4.0, 7.0, 0.1],
+        [0.4, 15.0, -0.1, 0.01],
+        [0.0, 0.0, 1e-45, 0.0],
+        [1.0, 0.5, 0.0, 0.0],
+        [0.3, 0.0, 0.0, 1e-45],
+        [0.5, 0.5, 0.0, 0.0],
+        [-0.20000002, 0.0, 0.0, 1e-45],
+        [1.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1e-45],
+        [1.0, 1.0, 0.0, 0.0],
+        [0.1, 1.0, 0.0, 0.0],
+        [1e-45, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0, 0.0],
+        [0.0, 0.75, 0.0, 0.0],
+        [1e-45, 0.0, 0.0, 0.0],
+        [1.0, 1.0, 0.0, 0.0],
+        [1.5, 0.116970696, 0.23839766, 1.0],
+        [1.0, 0.1, 0.0, 0.0],
+        [0.0, 1e-45, 0.0, 0.0],
+        [1.0, 0.5, 0.0, 0.0],
+        [100.0, 1.0, 1.0, 1.0],
+        [0.0, 0.0, 1e-45, 0.0],
+        [2.0, 1.0, 0.05, 0.0],
+        [1.0, 1.0, 0.0, 0.0],
+        [1.0, 1.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 0.0],
+        [0.0, 2.0, 0.25, 0.0],
+    ];
+    const HILT_TEXTURES: [(u16, i32); 11] = [(32, 10098), (68, 10070), (112, 561571200), (148, -1907924496), (180, 701814850), (212, 1423034032), (248, -1532846273), (296, 1766289287), (364, -347244753), (416, -151766846), (476, -1148422233)];
+
+    fn material(constants: &[[f32; 4]], textures: &[(u16, i32)], layout: EnergySwordLayout) -> Material {
+        let mut post = MaterialPostProcessing::default();
+        for &[x, y, z, w] in constants {
+            post.material_constants.elements.push(MaterialConstant {
+                register: FieldRealQuaternion { x, y, z, w },
+            });
+        }
+        for &(index, bitmap) in textures {
+            let mut texture = MaterialPostProcessTexture::default();
+            texture.bitmap_reference.global_id = bitmap;
+            texture.parameter_index = FieldWordInteger(index);
+            post.textures.elements.push(texture);
+        }
+        let mut material = Material::default();
+        collect_constants(&post, &mut material).unwrap();
+        handle_energy_sword(&post, &mut material, layout).unwrap();
+        material
+    }
+
+    #[test]
+    fn the_hilt_core_reads_its_layout_without_the_day_and_night_exposure() {
+        let material = material(&HILT_CONSTANTS, &HILT_TEXTURES, EnergySwordLayout::Hilt);
+        let sword = material.energy_sword.unwrap();
+        assert_eq!(material.textures[&TextureType::Palette], -151766846);
+        assert_eq!(sword.emissive_strength, 100.0);
+        assert_eq!(sword.palette_v_coord, 1.0);
+        assert_eq!(sword.palette_hue, (1.0, 1.0, 1.0));
+        assert_eq!(sword.sword_idle_override, 1.0);
+        assert_eq!((sword.noon_exposure_mult, sword.midnight_exposure_mult), (1.0, 1.0));
+    }
+
     fn blade() -> Material {
         let mut post = MaterialPostProcessing::default();
         for [x, y, z, w] in BLADE_CONSTANTS {
@@ -187,7 +255,7 @@ mod tests {
         }
         let mut material = Material::default();
         collect_constants(&post, &mut material).unwrap();
-        handle_energy_sword(&post, &mut material).unwrap();
+        handle_energy_sword(&post, &mut material, EnergySwordLayout::Blade).unwrap();
         material
     }
 
