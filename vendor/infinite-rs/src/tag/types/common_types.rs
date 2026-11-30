@@ -863,17 +863,6 @@ impl FieldData {
                     .get(usize::try_from(reference.target_index)?);
                 let position = reader.stream_position()?;
                 if let Some(datablock) = datablock {
-                    // `self.size` and `datablock.entry_size` are redundant: both describe the
-                    // length of the same blob, but they are stored in different parts of the tag
-                    // (`self.size` inline in the tag data, `datablock.entry_size` in the tag's
-                    // datablock table). They should always agree. On Linux, decompressing some
-                    // large tags occasionally yields a corrupt inline `size` for one `FieldData`
-                    // while every surrounding field (including `entry_size`) decodes correctly;
-                    // the corrupt value can be large enough to read past the end of the
-                    // decompressed buffer, aborting the entire dump with an `UnexpectedEof`. The
-                    // datablock table entry is the authoritative count for this read, so prefer
-                    // it and keep `self.size` consistent with what was actually read.
-                    self.size = datablock.entry_size;
                     reader.seek(SeekFrom::Start(datablock.get_offset(tag_file)))?;
                     let mut buf = vec![0; self.size as usize];
                     reader.read_exact(&mut buf)?;
@@ -1008,33 +997,34 @@ mod tests {
         reference
     }
 
-    /// Reproduces the Linux full-dump crash: the inline `FieldData.size` decodes to a huge,
-    /// bogus value (observed in practice: `1140850916` instead of `228`) while the
-    /// independently-stored `TagDataBlock.entry_size` for the very same blob stays correct.
-    /// `load_data` must trust the datablock's size, not the (possibly corrupt) inline one, so it
-    /// reads exactly the real data instead of overrunning the buffer and aborting the whole dump
-    /// with an `UnexpectedEof`.
+    /// `load_data` reads exactly `self.size` bytes from the datablock's offset.
+    ///
+    /// A Linux/GCC build of the vendored Kraken decompressor used to miscompile in a way that
+    /// occasionally corrupted this inline `size` field for a handful of large tags (see the Linux
+    /// full-dump investigation; root cause fixed in `ext/kraken/CMakeLists.txt` by disabling
+    /// GCC's loop vectorizer for this file). `load_data` itself trusts whatever `self.size` says,
+    /// same as upstream infinite-rs, so a corrupted decompression is loud (an `Err`, previously
+    /// `UnexpectedEof`) instead of silently swallowed here.
     #[test]
-    fn load_data_prefers_datablock_entry_size_over_corrupt_inline_size() {
+    fn load_data_reads_size_bytes_from_the_datablock_offset() {
         let blob = vec![0xABu8; 8];
         let mut reader = BufReader::new(Cursor::new(blob.clone()));
 
         let mut tag_file = TagFile::default();
         tag_file
             .datablock_definitions
-            .push(datablock_with_entry_size(8)); // the authoritative size for this blob
+            .push(datablock_with_entry_size(8));
         tag_file.data_references.push(data_reference_for(5, 0));
 
         let mut field_data = FieldData {
-            size: 0x4444_4444, // corrupt inline size, as decoded on Linux for the real tag
+            size: 8,
             ..Default::default()
         };
 
         field_data
             .load_data(&mut reader, 5, 0, &tag_file)
-            .expect("load_data must not try to read past the end of the buffer");
+            .expect("load_data should read the blob without error");
 
-        assert_eq!(field_data.size, 8, "size should be corrected to the datablock's entry_size");
         assert_eq!(field_data.data, blob);
     }
 }

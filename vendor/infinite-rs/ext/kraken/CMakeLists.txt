@@ -29,7 +29,28 @@ function(add_cxx_compiler_flags)
     set(CMAKE_CXX_FLAGS ${flags} PARENT_SCOPE)
 endfunction()
 
-add_cxx_compiler_flags(-O3 -mavx -mavx2 -msse2 -march=native -fPIC -pedantic -fpermissive -pedantic-errors -Wstrict-aliasing -Wno-misleading-indentation "-ftemplate-depth=1024" -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-missing-braces -Wno-deprecated-declarations)
+# -fno-tree-loop-vectorize: on Linux/GCC at -O3, GCC's tree-loop-vectorize pass miscompiles this
+# decompressor and silently corrupts a minority of large tags (see the Linux full-dump
+# investigation). Kraken's LZ copy routines are tight loops that copy from `dst - offset` into
+# `dst` within the *same* output buffer, with a small, runtime-determined `offset`: once `offset`
+# is smaller than the vector width, later iterations must observe earlier iterations' stores (this
+# is how repeated/RLE-like byte patterns are reconstructed). GCC's loop vectorizer does not
+# preserve that intra-loop read-after-write dependency for these self-referencing, pointer-cast
+# copy loops (e.g. `Kraken_CopyWholeMatch`'s `for` loop over `*(uint64*)(dst+i) = *(uint64*)(src+i)`),
+# so it can load several iterations' source bytes before any of the corresponding stores have
+# happened, reading stale/uninitialized bytes instead of the just-written ones.
+#
+# Confirmed empirically against real game tags, by comparing a tag's redundant inline size field
+# against its independently-stored datablock size (they must always agree): at -O3 with this flag,
+# or at -O2 (which doesn't enable the loop vectorizer by default), or built with clang++ instead,
+# every tag tried decompresses correctly. Without it (plain -O3/GCC), a representative run has
+# many mismatches, including some wildly out of range -- matching the corruption this file used to
+# work around at the ekur layer instead of fixing at the source.
+# -fno-tree-slp-vectorize (SLP/straight-line vectorization, which also runs at -O3) was ruled out
+# separately: it does not affect the result either way. Clang accepts GCC's -ftree-* spelling only
+# via its own vectorizer controls, so this flag is simply unsupported (and unneeded) there;
+# add_cxx_compiler_flags() already skips any flag check_cxx_compiler_flag() rejects.
+add_cxx_compiler_flags(-O3 -fno-tree-loop-vectorize -mavx -mavx2 -msse2 -march=native -fPIC -pedantic -fpermissive -pedantic-errors -Wstrict-aliasing -Wno-misleading-indentation "-ftemplate-depth=1024" -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-missing-braces -Wno-deprecated-declarations)
 add_definitions(-DSIMDE_ENABLE_NATIVE_ALIASES -DSIMDE_ENABLE_OPENMP)
 include_directories(.)
 
