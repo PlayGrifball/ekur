@@ -111,8 +111,9 @@ class EnergySwordShader:
         image.extension = "EXTEND" if clamp else "REPEAT"
         if bitmap is not None:
             image.image = read_texture(str(bitmap))
-            if image.image is not None and data:
-                image.image.colorspace_settings.name = "Non-Color"
+            if image.image is not None:
+                # read_texture marks every image Non-Color: a colour texture (the palette) is sRGB, as the game reads it
+                image.image.colorspace_settings.name = "Non-Color" if data else "sRGB"
         _ = self.tree.links.new(xyz.outputs[0], image.inputs[0])
         return image.outputs[0]
 
