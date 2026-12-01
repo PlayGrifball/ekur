@@ -63,7 +63,7 @@ def _write_curves(
         setattr(pose_bone, prop, frames[0])
         data_path = pose_bone.path_from_id(prop)
         for index in range(len(frames[0])):
-            curve = action.fcurve_ensure_for_datablock(  # ty: ignore[unresolved-attribute]
+            curve = action.fcurve_ensure_for_datablock(
                 armature, data_path, index=index, group_name=pose_bone.name
             )
             curve.keyframe_points.add(len(frames))
@@ -148,7 +148,7 @@ def import_animation(
             # Two nodes of one bone: the later one wins
             for prop, value in (("location", loc), ("rotation_quaternion", rot_quat), ("scale", scl)):
                 del values[prop][frame_index:]
-                values[prop].append(tuple(value))
+                values[prop].append(tuple(value))  # ty: ignore[invalid-argument-type]
 
     if action:
         for pose_bone, values in keys.values():
