@@ -17,8 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
-      - name: Rust 1.90.0
-        run: rustup toolchain install 1.90.0 --profile minimal && rustup default 1.90.0
+      - name: Rust 1.91.0
+        run: rustup toolchain install 1.91.0 --profile minimal && rustup default 1.91.0
 
       - name: Build
         run: cargo build --manifest-path ./crates/ekur/Cargo.toml --release
