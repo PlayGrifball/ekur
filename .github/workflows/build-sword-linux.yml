@@ -1,11 +1,12 @@
-# Builds the Linux dump tool for the Infinite Spartan Render data: Ekur 1.3.1 plus only the Kraken
+# Builds the Linux dump tool for the Infinite Spartan Render energy sword data: fork commit 1ac7d97 (the EnergySword
+# handler and --materials-only) plus only the Kraken
 # compiler-flag fix (crates/Cargo.toml). Pinned runner image and Rust toolchain so a rebuild is the
 # same build; the job prints the toolchain and the binary's SHA-256, and uploads the binary.
-name: Build ekur 1.3.1 (Linux)
+name: Build ekur energy sword (Linux)
 
 on:
   push:
-    branches: [ekur-1.3.1-linux]
+    branches: [ekur-sword-linux]
   workflow_dispatch:
 
 permissions:
@@ -31,7 +32,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ekur-1.3.1-linux
+          name: ekur-sword-linux
           path: |
             crates/target/release/ekur
             crates/Cargo.lock
