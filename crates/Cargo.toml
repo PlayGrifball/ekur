@@ -13,3 +13,13 @@ edition = "2024"
 [profile.release]
 lto = "fat"
 incremental = true
+
+# infinite-rs 0.13.2, vendored with one fix (see
+# ../vendor/infinite-rs/ext/kraken/CMakeLists.txt): on Linux, GCC's -O3 loop vectorizer
+# miscompiles the vendored Kraken (Oodle) decompressor, silently corrupting a minority of large
+# tags. The patch disables that one optimizer pass for this file (-fno-tree-loop-vectorize) and
+# targets x86-64-v3 (AVX2) instead of the build machine's CPU (-march=native: a binary built on a
+# runner with AVX-512 dies with SIGILL elsewhere); the decompressor is otherwise unmodified. Not yet upstreamed to
+# https://github.com/TheHaloArchive/infinite-rs.
+[patch.crates-io]
+infinite-rs = { path = "../vendor/infinite-rs" }
