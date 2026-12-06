@@ -13,10 +13,11 @@ edition = "2024"
 [profile.release]
 lto = "fat"
 incremental = true
-
-# Ekur 1.3.1 exactly, built on Linux: infinite-rs 0.13.2 from crates.io, vendored unchanged except
-# -fno-tree-loop-vectorize in ext/kraken/CMakeLists.txt. GCC's -O3 loop vectorizer miscompiles the
-# Kraken decompressor's self-referencing copy loops and silently corrupts some large tags (fork
+# Ekur 1.3.1 exactly, built on Linux: infinite-rs 0.13.2 from crates.io, vendored unchanged except two
+# compiler flags in ext/kraken/CMakeLists.txt: -fno-tree-loop-vectorize (GCC's -O3 loop vectorizer
+# miscompiles the Kraken decompressor's self-referencing copy loops and silently corrupts some large
+# tags; fork commit e442e6b) and -march=x86-64-v3 instead of native (a binary tuned for the build
+# runner's CPU dies with SIGILL on the cluster's). The Windows release (MSVC) is not affected.
 # commit e442e6b). The Windows release (MSVC) is not affected.
 [patch.crates-io]
 infinite-rs = { path = "../vendor/infinite-rs" }
