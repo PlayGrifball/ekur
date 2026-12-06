@@ -50,7 +50,9 @@ endfunction()
 # separately: it does not affect the result either way. Clang accepts GCC's -ftree-* spelling only
 # via its own vectorizer controls, so this flag is simply unsupported (and unneeded) there;
 # add_cxx_compiler_flags() already skips any flag check_cxx_compiler_flag() rejects.
-add_cxx_compiler_flags(-O3 -fno-tree-loop-vectorize -mavx -mavx2 -msse2 -march=native -fPIC -pedantic -fpermissive -pedantic-errors -Wstrict-aliasing -Wno-misleading-indentation "-ftemplate-depth=1024" -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-missing-braces -Wno-deprecated-declarations)
+# -march=x86-64-v3 instead of -march=native: native tunes for the build runner's CPU (GitHub's may have
+# AVX-512), and the binary then dies with SIGILL on the cluster's Ryzen 6800H (AVX2). v3 = AVX2, as -mavx2 asks.
+add_cxx_compiler_flags(-O3 -fno-tree-loop-vectorize -mavx -mavx2 -msse2 -march=x86-64-v3 -fPIC -pedantic -fpermissive -pedantic-errors -Wstrict-aliasing -Wno-misleading-indentation "-ftemplate-depth=1024" -Wno-unused-parameter -Wno-unused-variable -Wno-unused-but-set-variable -Wno-missing-braces -Wno-deprecated-declarations)
 add_definitions(-DSIMDE_ENABLE_NATIVE_ALIASES -DSIMDE_ENABLE_OPENMP)
 include_directories(.)
 
