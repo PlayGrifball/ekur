@@ -1,0 +1,42 @@
+# Builds everything the Infinite Spartan Render data recipe needs from one commit of our fork: the Linux dump tool
+# (energy-sword-shader plus only the two Kraken compiler flags, crates/Cargo.toml), the Blender add-on as an
+# installable extension zip, and the add-on's assets. Pinned runner image and Rust toolchain; the job prints the
+# toolchain and the SHA-256 of what it uploads.
+name: Build ekur latest (Linux)
+
+on:
+  push:
+    branches: [ekur-latest-linux]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - name: Rust 1.91.0
+        run: rustup toolchain install 1.91.0 --profile minimal && rustup default 1.91.0
+
+      - name: Build
+        run: cargo build --manifest-path ./crates/ekur/Cargo.toml --release
+
+      - name: Package
+        run: |
+          mkdir -p out
+          cp crates/target/release/ekur out/ekur
+          (cd addon && zip -qr -X ../out/ekur-addon.zip . -x '*/__pycache__/*' -x '.git*' -x '*/.git*')
+          cp -r assets out/assets
+          git rev-parse HEAD > out/commit
+          rustc -V; cargo -V; gcc --version | head -1; cmake --version | head -1
+          (cd out && find . -type f | sort | xargs sha256sum)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ekur-latest-linux
+          path: out/
