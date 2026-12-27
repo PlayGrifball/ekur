@@ -42,7 +42,8 @@ pub fn decode_shared_static(
     if s.len() < 48 || s[0] != CodecType::SharedStatic as u8 {
         return None;
     }
-    let (n_rot, n_scl, n_trn) = (s[2] as usize, s[4] as usize, s[6] as usize);
+    // As many as the static flags have set, of each: rotations, translations, scales
+    let (n_rot, n_trn, n_scl) = (s[2] as usize, s[4] as usize, s[6] as usize);
     let trn_off = 48 + n_rot * 2;
     let scl_off = trn_off + n_trn * 2;
     let index =
@@ -76,4 +77,51 @@ pub fn decode_shared_static(
         translations,
         scales,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A static pose as the game has it: its counts, then the indices of its rotations, translations and scales.
+    fn pose(rotations: &[u16], translations: &[u16], scales: &[u16]) -> Vec<u8> {
+        let mut bytes = vec![0u8; 48];
+        bytes[0] = CodecType::SharedStatic as u8;
+        bytes[2] = rotations.len() as u8;
+        bytes[4] = translations.len() as u8;
+        bytes[6] = scales.len() as u8;
+        for index in rotations.iter().chain(translations).chain(scales) {
+            bytes.extend(index.to_le_bytes());
+        }
+        bytes
+    }
+
+    fn decoded(bytes: &[u8]) -> Codec {
+        let mut member = AnimationTagResourceMember::default();
+        member.animation_data_sizes.compressed_static_pose.0 = bytes.len() as i32;
+        let place = |x| Vector3 { x, y: 0.0, z: 0.0 };
+        let pool = SharedStaticPool {
+            rotations: vec![Quaternion::IDENTITY; 3],
+            translations: vec![place(1.0), place(2.0), place(3.0)],
+            scales: vec![1.0, 0.5],
+        };
+        decode_shared_static(bytes, &member, &pool).expect("a static pose")
+    }
+
+    #[test]
+    fn a_pose_with_no_scales_keeps_its_translations() {
+        let codec = decoded(&pose(&[0, 1, 2], &[2, 0], &[]));
+        assert_eq!(codec.rotations.len(), 3);
+        let x: Vec<f32> = codec.translations.iter().map(|v| v[0].x).collect();
+        assert_eq!(x, [3.0, 1.0]);
+        assert!(codec.scales.is_empty());
+    }
+
+    #[test]
+    fn more_translations_than_scales_are_all_read() {
+        let codec = decoded(&pose(&[0], &[0, 1, 2], &[1]));
+        let x: Vec<f32> = codec.translations.iter().map(|v| v[0].x).collect();
+        assert_eq!(x, [1.0, 2.0, 3.0]);
+        assert_eq!(codec.scales, [vec![0.5]]);
+    }
 }
