@@ -28,6 +28,9 @@ jobs:
       - name: Build
         run: cargo build --manifest-path ./crates/ekur/Cargo.toml --release
 
+      - name: Test the animation decoder
+        run: cargo test --manifest-path ./crates/ekur_animations/Cargo.toml --release
+
       - name: Package
         run: |
           mkdir -p out
